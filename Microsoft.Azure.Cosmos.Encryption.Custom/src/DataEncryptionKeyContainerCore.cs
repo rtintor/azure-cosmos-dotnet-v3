@@ -83,7 +83,7 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
             InMemoryRawDek inMemoryRawDek = null;
 
 #pragma warning disable CS0618 // Type or member is obsolete
-            if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal))
+            if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal) || DataEncryptionAlgorithmFactory.IsRawDekAlgorithm(encryptionAlgorithm))
             {
                 (wrappedDek, updatedMetadata, inMemoryRawDek) = await this.GenerateAndWrapRawDekForLegacyEncAlgoAsync(
                 id,
@@ -437,12 +437,17 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
             using (diagnosticsContext.CreateScope("WrapDataEncryptionKey"))
             {
 #pragma warning disable CS0618 // Type or member is obsolete
-                if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal) && this.DekProvider.EncryptionKeyWrapProvider != null)
+                if ((string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal) || DataEncryptionAlgorithmFactory.IsRawDekAlgorithm(encryptionAlgorithm)) && this.DekProvider.EncryptionKeyWrapProvider != null)
                 {
                     keyWrapResponse = await this.DekProvider.EncryptionKeyWrapProvider.WrapKeyAsync(key, metadata, cancellationToken);
                 }
                 else if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.MdeAeadAes256CbcHmac256Randomized, StringComparison.Ordinal) && this.DekProvider.MdeKeyWrapProvider != null)
                 {
+                    keyWrapResponse = await this.DekProvider.MdeKeyWrapProvider.WrapKeyAsync(key, metadata, cancellationToken);
+                }
+                else if (DataEncryptionAlgorithmFactory.IsRawDekAlgorithm(encryptionAlgorithm) && this.DekProvider.MdeKeyWrapProvider != null)
+                {
+                    // Allow wrapping raw DEKs with EncryptionKeyStoreProvider as well.
                     keyWrapResponse = await this.DekProvider.MdeKeyWrapProvider.WrapKeyAsync(key, metadata, cancellationToken);
                 }
                 else
@@ -466,7 +471,7 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
             byte[] rawKey = null;
             InMemoryRawDek roundTripResponse = null;
 #pragma warning disable CS0618 // Type or member is obsolete
-            if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal))
+            if (string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal) || DataEncryptionAlgorithmFactory.IsRawDekAlgorithm(encryptionAlgorithm))
             {
                 roundTripResponse = await this.UnwrapAsync(tempDekProperties, diagnosticsContext, cancellationToken);
                 rawKey = roundTripResponse.DataEncryptionKey.RawKey;
@@ -497,20 +502,41 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
         {
             EncryptionKeyUnwrapResult unwrapResult;
 
-            if (this.DekProvider.EncryptionKeyWrapProvider == null)
+            bool isCustomRaw = DataEncryptionAlgorithmFactory.IsRawDekAlgorithm(dekProperties.EncryptionAlgorithm);
+            if (this.DekProvider.EncryptionKeyWrapProvider == null && this.DekProvider.MdeKeyWrapProvider == null)
             {
-#pragma warning disable CS0618 // Type or member is obsolete
-                throw new InvalidOperationException($"For use of '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}' algorithm, " +
-                    "Encryptor or CosmosDataEncryptionKeyProvider needs to be initialized with EncryptionKeyWrapProvider.");
-#pragma warning restore CS0618 // Type or member is obsolete
+                throw new InvalidOperationException("No key wrap provider configured. Initialize with EncryptionKeyStoreProvider or EncryptionKeyWrapProvider.");
             }
 
             using (diagnosticsContext.CreateScope("UnwrapDataEncryptionKey"))
             {
-                unwrapResult = await this.DekProvider.EncryptionKeyWrapProvider.UnwrapKeyAsync(
-                    dekProperties.WrappedDataEncryptionKey,
-                    dekProperties.EncryptionKeyWrapMetadata,
-                    cancellationToken);
+                    bool useLegacyWrap = false;
+    #pragma warning disable CS0618 // Type or member is obsolete
+                    useLegacyWrap = string.Equals(dekProperties.EncryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal);
+    #pragma warning restore CS0618 // Type or member is obsolete
+
+                    if (this.DekProvider.EncryptionKeyWrapProvider != null && (isCustomRaw || useLegacyWrap))
+                {
+                    unwrapResult = await this.DekProvider.EncryptionKeyWrapProvider.UnwrapKeyAsync(
+                        dekProperties.WrappedDataEncryptionKey,
+                        dekProperties.EncryptionKeyWrapMetadata,
+                        cancellationToken);
+                }
+                else if (this.DekProvider.MdeKeyWrapProvider != null && isCustomRaw)
+                {
+                    unwrapResult = await this.DekProvider.MdeKeyWrapProvider.UnwrapKeyAsync(
+                        dekProperties.WrappedDataEncryptionKey,
+                        dekProperties.EncryptionKeyWrapMetadata,
+                        cancellationToken);
+                }
+                else
+                {
+                    // Fall back to legacy path error for AES if nothing matched.
+                    #pragma warning disable CS0618 // Type or member is obsolete
+                    throw new InvalidOperationException($"For use of '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}' algorithm, " +
+                        "Encryptor or CosmosDataEncryptionKeyProvider needs to be initialized with EncryptionKeyWrapProvider.");
+                    #pragma warning restore CS0618 // Type or member is obsolete
+                }
             }
 
             DataEncryptionKey dek = DataEncryptionKey.Create(

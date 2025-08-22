@@ -28,6 +28,9 @@
     <None Include="Contracts\DotNetSDKEncryptionCustomAPI.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Include="Contracts\DotNetSDKEncryptionCustomAPI.net8.0.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">

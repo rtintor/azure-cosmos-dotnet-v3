@@ -248,6 +248,22 @@
       },
       "NestedTypes": {}
     },
+    "Microsoft.Azure.Cosmos.Encryption.Custom.DataEncryptionAlgorithmFactory;System.Object;IsAbstract:True;IsSealed:True;IsInterface:False;IsEnum:False;IsClass:True;IsValueType:False;IsNested:False;IsGenericType:False;IsSerializable:False": {
+      "Subclasses": {},
+      "Members": {
+        "Boolean IsRegistered(System.String)": {
+          "Type": "Method",
+          "Attributes": [],
+          "MethodInfo": "Boolean IsRegistered(System.String);IsAbstract:False;IsStatic:True;IsVirtual:False;IsGenericMethod:False;IsConstructor:False;IsFinal:False;"
+        },
+        "Void Register(System.String, System.Func`2[System.Byte[],Microsoft.Azure.Cosmos.Encryption.Custom.DataEncryptionKey], Boolean, System.Func`2[System.Int32,System.Byte[]])": {
+          "Type": "Method",
+          "Attributes": [],
+          "MethodInfo": "Void Register(System.String, System.Func`2[System.Byte[],Microsoft.Azure.Cosmos.Encryption.Custom.DataEncryptionKey], Boolean, System.Func`2[System.Int32,System.Byte[]]);IsAbstract:False;IsStatic:True;IsVirtual:False;IsGenericMethod:False;IsConstructor:False;IsFinal:False;"
+        }
+      },
+      "NestedTypes": {}
+    },
     "Microsoft.Azure.Cosmos.Encryption.Custom.DataEncryptionKey;System.Object;IsAbstract:True;IsSealed:False;IsInterface:False;IsEnum:False;IsClass:True;IsValueType:False;IsNested:False;IsGenericType:False;IsSerializable:False": {
       "Subclasses": {},
       "Members": {

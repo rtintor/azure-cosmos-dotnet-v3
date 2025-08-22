@@ -82,7 +82,12 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
 #pragma warning disable CS0618 // Type or member is obsolete
             if (!string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized))
             {
-                throw new ArgumentException($"Encryption algorithm not supported: {encryptionAlgorithm}. Supported Algorithm is '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}'", nameof(encryptionAlgorithm));
+                if (DataEncryptionAlgorithmFactory.IsRegistered(encryptionAlgorithm))
+                {
+                    return DataEncryptionAlgorithmFactory.GenerateKey(encryptionAlgorithm);
+                }
+
+                throw new ArgumentException($"Encryption algorithm not supported: {encryptionAlgorithm}. Supported Algorithm is '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}' or a registered custom algorithm.", nameof(encryptionAlgorithm));
             }
 #pragma warning restore CS0618 // Type or member is obsolete
 
@@ -114,7 +119,12 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
 #pragma warning disable CS0618 // Type or member is obsolete
             if (!string.Equals(encryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized))
             {
-                throw new ArgumentException($"Encryption algorithm not supported: {encryptionAlgorithm}. Supported Algorithm is '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}'", nameof(encryptionAlgorithm));
+                if (DataEncryptionAlgorithmFactory.IsRegistered(encryptionAlgorithm))
+                {
+                    return DataEncryptionAlgorithmFactory.Create(encryptionAlgorithm, rawKey);
+                }
+
+                throw new ArgumentException($"Encryption algorithm not supported: {encryptionAlgorithm}. Supported Algorithm is '{CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized}' or a registered custom algorithm.", nameof(encryptionAlgorithm));
             }
 #pragma warning restore CS0618 // Type or member is obsolete
 

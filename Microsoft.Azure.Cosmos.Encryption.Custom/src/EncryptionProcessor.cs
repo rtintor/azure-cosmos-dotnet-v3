@@ -59,12 +59,24 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
             }
 
 #pragma warning disable CS0618 // Type or member is obsolete
-            return encryptionOptions.EncryptionAlgorithm switch
+            if (string.Equals(encryptionOptions.EncryptionAlgorithm, CosmosEncryptionAlgorithm.MdeAeadAes256CbcHmac256Randomized, StringComparison.Ordinal))
             {
-                CosmosEncryptionAlgorithm.MdeAeadAes256CbcHmac256Randomized => await MdeEncryptionProcessor.EncryptAsync(input, encryptor, encryptionOptions, cancellationToken),
-                CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized => await AeAesEncryptionProcessor.EncryptAsync(input, encryptor, encryptionOptions, cancellationToken),
-                _ => throw new NotSupportedException($"Encryption Algorithm : {encryptionOptions.EncryptionAlgorithm} is not supported."),
-            };
+                return await MdeEncryptionProcessor.EncryptAsync(input, encryptor, encryptionOptions, cancellationToken);
+            }
+
+            if (string.Equals(encryptionOptions.EncryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal))
+            {
+                return await AeAesEncryptionProcessor.EncryptAsync(input, encryptor, encryptionOptions, cancellationToken);
+            }
+
+            if (DataEncryptionAlgorithmFactory.IsRegistered(encryptionOptions.EncryptionAlgorithm))
+            {
+                // Reuse MDE processor path which is agnostic to the underlying DataEncryptionKey implementation
+                // as long as Encrypt/Decrypt and GetByteCount are implemented by the custom algorithm.
+                return await MdeEncryptionProcessor.EncryptAsync(input, encryptor, encryptionOptions, cancellationToken);
+            }
+
+            throw new NotSupportedException($"Encryption Algorithm : {encryptionOptions.EncryptionAlgorithm} is not supported.");
 #pragma warning restore CS0618 // Type or member is obsolete
         }
 
@@ -288,22 +300,38 @@ namespace Microsoft.Azure.Cosmos.Encryption.Custom
         {
             EncryptionProperties encryptionProperties = encryptionPropertiesJObj.ToObject<EncryptionProperties>();
 #pragma warning disable CS0618 // Type or member is obsolete
-            DecryptionContext decryptionContext = encryptionProperties.EncryptionAlgorithm switch
+            DecryptionContext decryptionContext;
+            if (string.Equals(encryptionProperties.EncryptionAlgorithm, CosmosEncryptionAlgorithm.MdeAeadAes256CbcHmac256Randomized, StringComparison.Ordinal))
             {
-                CosmosEncryptionAlgorithm.MdeAeadAes256CbcHmac256Randomized => await MdeEncryptionProcessor.DecryptObjectAsync(
+                decryptionContext = await MdeEncryptionProcessor.DecryptObjectAsync(
                     itemJObj,
                     encryptor,
                     encryptionProperties,
                     diagnosticsContext,
-                    cancellationToken),
-                CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized => await AeAesEncryptionProcessor.DecryptContentAsync(
+                    cancellationToken);
+            }
+            else if (string.Equals(encryptionProperties.EncryptionAlgorithm, CosmosEncryptionAlgorithm.AEAes256CbcHmacSha256Randomized, StringComparison.Ordinal))
+            {
+                decryptionContext = await AeAesEncryptionProcessor.DecryptContentAsync(
                     itemJObj,
                     encryptionProperties,
                     encryptor,
                     diagnosticsContext,
-                    cancellationToken),
-                _ => throw new NotSupportedException($"Encryption Algorithm : {encryptionProperties.EncryptionAlgorithm} is not supported."),
-            };
+                    cancellationToken);
+            }
+            else if (DataEncryptionAlgorithmFactory.IsRegistered(encryptionProperties.EncryptionAlgorithm))
+            {
+                decryptionContext = await MdeEncryptionProcessor.DecryptObjectAsync(
+                    itemJObj,
+                    encryptor,
+                    encryptionProperties,
+                    diagnosticsContext,
+                    cancellationToken);
+            }
+            else
+            {
+                throw new NotSupportedException($"Encryption Algorithm : {encryptionProperties.EncryptionAlgorithm} is not supported.");
+            }
 #pragma warning restore CS0618 // Type or member is obsolete
             return decryptionContext;
         }

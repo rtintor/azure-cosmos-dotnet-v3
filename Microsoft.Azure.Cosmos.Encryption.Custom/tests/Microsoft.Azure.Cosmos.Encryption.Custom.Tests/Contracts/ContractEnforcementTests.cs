@@ -10,9 +10,15 @@
         [TestMethod]
         public void ContractChanges()
         {
+            string baseline;
+#if NET8_0_OR_GREATER
+            baseline = "DotNetSDKEncryptionCustomAPI.net8.0.json";
+#else
+            baseline = "DotNetSDKEncryptionCustomAPI.json";
+#endif
             Cosmos.Tests.Contracts.ContractEnforcement.ValidateContractContainBreakingChanges(
                 dllName: "Microsoft.Azure.Cosmos.Encryption.Custom",
-                baselinePath: "DotNetSDKEncryptionCustomAPI.json",
+                baselinePath: baseline,
                 breakingChangesPath: "DotNetSDKEncryptionCustomAPIChanges.json");
         }
     }

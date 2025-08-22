@@ -72,3 +72,12 @@ if(!(Test-Path -Path $updatedContractFile)){
     Copy-Item -Path $updatedContractFile -Destination ".\Microsoft.Azure.Cosmos.Encryption.Custom\tests\Microsoft.Azure.Cosmos.Encryption.Custom.Tests\Contracts\DotNetSDKEncryptionCustomAPI.json"
     Write-Output ("Updated contract " + $updatedContractFile)
 }
+
+# Additionally update the net8.0 baseline for Encryption.Custom when available
+$updatedContractFileNet8 = ".\Microsoft.Azure.Cosmos.Encryption.Custom\tests\Microsoft.Azure.Cosmos.Encryption.Custom.Tests\bin\Release\net8.0\Contracts\DotNetSDKEncryptionCustomAPIChanges.json"
+if(Test-Path -Path $updatedContractFileNet8){
+    Copy-Item -Path $updatedContractFileNet8 -Destination ".\Microsoft.Azure.Cosmos.Encryption.Custom\tests\Microsoft.Azure.Cosmos.Encryption.Custom.Tests\Contracts\DotNetSDKEncryptionCustomAPI.net8.0.json"
+    Write-Output ("Updated contract " + $updatedContractFileNet8)
+} else {
+    Write-Output ("net8.0 Encryption.Custom contract not found at: " + $updatedContractFileNet8)
+}
